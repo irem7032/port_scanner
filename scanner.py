@@ -1,12 +1,24 @@
-# Simple TCP Port Scanner
+# Simple TCP Port Scanner (multithreaded)
 # Only scan machines you own or have permission to scan.
 import socket 
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+
+def scan_port(port):
+    """Return the port number if it is open, otherwise None."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(0.5)
+        if s.connect_ex((target_ip, port)) == 0:
+            return port
+    return None
+
 
 target = input("Target IP: ")
 
 try:
-    target_ip = socket.gethostbyname(target)   # also accepts hostnames
+    target_ip = socket.gethostbyname(target) 
 except socket.gaierror:
     print("Error: invalid IP address or hostname.")
     sys.exit(1)
@@ -22,17 +34,20 @@ if start_port < 1 or end_port > 65535 or start_port > end_port:
     sys.exit(1)
 
 print(f"Scanning {target_ip}...")
+start_time = time.time()
+open_ports = []
 
+executor = ThreadPoolExecutor(max_workers=100)
 try:
-    for port in range(start_port, end_port + 1):
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.settimeout(0.5)
-        result = s.connect_ex((target_ip, port))
-        if result == 0:
+    for port in executor.map(scan_port, range(start_port, end_port + 1)):
+        if port is not None:
             print(f"Port {port} is OPEN")
-        s.close()
+            open_ports.append(port)
 except KeyboardInterrupt:
+    executor.shutdown(wait=False, cancel_futures=True)
     print("\nScan stopped by user.")
     sys.exit(0)
+executor.shutdown()
 
-print("Scan complete.")
+elapsed = time.time() - start_time
+print(f"Scan complete in {elapsed:.2f} seconds. {len(open_ports)} open port(s) found.")
