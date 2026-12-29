@@ -5,7 +5,22 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-
+# Common TCP ports and their services
+SERVICES = {
+    21: "ftp",
+    22: "ssh",
+    23: "telnet",
+    25: "smtp",
+    53: "dns",
+    80: "http",
+    110: "pop3",
+    143: "imap",
+    443: "https",
+    3306: "mysql",
+    3389: "rdp",
+    5432: "postgresql",
+    8080: "http-alt",
+}
 def scan_port(port):
     """Return the port number if it is open, otherwise None."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -41,7 +56,8 @@ executor = ThreadPoolExecutor(max_workers=100)
 try:
     for port in executor.map(scan_port, range(start_port, end_port + 1)):
         if port is not None:
-            print(f"Port {port} is OPEN")
+            service = SERVICES.get(port, "unknown")
+            print(f"Port {port:<5} is OPEN ({service})")
             open_ports.append(port)
 except KeyboardInterrupt:
     executor.shutdown(wait=False, cancel_futures=True)
